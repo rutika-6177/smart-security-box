@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#C84B31" />
+  <meta name="description" content="SMART SECURITY BOX – Dual-Arduino Intelligent Security Monitoring System with real-time USB serial telemetry and Firebase Web Push alerts." />
+  <title>SMART SECURITY BOX – Intelligent Security Monitoring System</title>
+  <link rel="manifest" href="/pwa/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/pwa/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/pwa/icons/icon-192.png" />
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "firebase/app": "/vendor/firebase/firebase-app.js",
+      "firebase/analytics": "/vendor/firebase/firebase-analytics.js",
+      "firebase/messaging": "/vendor/firebase/firebase-messaging.js",
+      "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js": "/vendor/firebase/firebase-app.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+  <div class="app-layout">
+    <!-- Left Editorial Sidebar -->
+    <aside id="app-sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="brand-block">
+        <span class="brand-mark" aria-hidden="true">
+          <i data-lucide="shield-check"></i>
+        </span>
+        <div>
+          <div class="brand-title">SMART SECURITY BOX</div>
+          <div class="brand-subtitle">Intelligent Security Monitoring System</div>
+        </div>
+      </div>
+
+      <div class="nav-section-label">Monitoring</div>
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button class="nav-item-btn active" data-view="overview" type="button">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item-btn" data-view="outer-box" type="button">
+          <i data-lucide="box"></i>
+          <span>Outer Box</span>
+        </button>
+        <button class="nav-item-btn" data-view="inner-box" type="button">
+          <i data-lucide="lock"></i>
+          <span>Inner Box</span>
+        </button>
+        <button class="nav-item-btn" data-view="security-monitoring" type="button">
+          <i data-lucide="camera"></i>
+          <span>Security Monitoring</span>
+        </button>
+        <button class="nav-item-btn" data-view="logs" type="button">
+          <i data-lucide="scroll-text"></i>
+          <span>Activity Logs</span>
+        </button>
+        <button class="nav-item-btn" data-view="notifications" type="button">
+          <i data-lucide="bell-ring"></i>
+          <span>Notifications</span>
+        </button>
+        <button class="nav-item-btn" data-view="settings" type="button">
+          <i data-lucide="sliders-horizontal"></i>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="d-flex flex-column gap-2">
+          <div id="sidebar-system-status" class="status-pill pill-grey">
+            <span class="status-dot"></span>
+            <span>Connecting...</span>
+          </div>
+          <div class="readonly-pill">
+            <i data-lucide="eye" style="width: 14px; height: 14px;"></i>
+            <span>Read-Only Telemetry</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrapper">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="d-flex align-items-center gap-3">
+          <button id="mobile-menu-btn" class="btn btn-editorial-outline d-lg-none px-2 py-1" type="button" aria-label="Open Navigation Menu">
+            <i data-lucide="menu" style="width: 20px; height: 20px;"></i>
+          </button>
+          <div>
+            <h1 id="topbar-page-title" class="editorial-title h4 mb-0">Overview Dashboard</h1>
+            <div id="topbar-page-subtitle" class="small text-muted-slate">Live dual-Arduino telemetry &amp; tamper intelligence</div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+          <span id="topbar-camera-indicator" class="status-pill pill-grey" title="Laptop Webcam Privacy Status">
+            <span class="status-dot"></span>
+            <span>Camera: Init...</span>
+          </span>
+          <button id="install-pwa-btn" class="btn btn-editorial-outline btn-sm d-none" type="button">
+            <i data-lucide="download" style="width: 15px; height: 15px;" class="me-1"></i>
+            Install App
+          </button>
+          <span id="live-connection-indicator" class="status-pill pill-grey">
+            <span class="status-dot"></span>
+            <span>Gateway Connecting</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- Main Content Container -->
+      <main class="content-area">
+        <!-- Offline / Partial Hardware Banner -->
+        <div id="hardware-status-banner" class="hardware-banner d-none" role="status">
+          <i data-lucide="alert-triangle" style="width: 20px; height: 20px; flex-shrink: 0; margin-top: 2px;"></i>
+          <div class="small" id="hardware-banner-text"></div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- VIEW 1: OVERVIEW DASHBOARD                              -->
+        <!-- ======================================================= -->
+        <section id="view-overview" class="view-section active">
+          <div class="row g-4 mb-4">
+            <!-- Card 1: OUTER BOX -->
+            <div class="col-12 col-md-6 col-xl-3">
+              <article class="ssb-card ssb-card-hover h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="card-eyebrow">Outer Box</span>
+                    <span id="ov-outer-icon" class="icon-box grey">
+                      <i data-lucide="box" style="width: 18px; height: 18px;"></i>
+                    </span>
+                  </div>
+                  <div id="ov-outer-status" class="status-hero-value text-state-grey">UNAVAILABLE</div>
+                  <div class="mb-3">
+                    <span id="ov-outer-conn-pill" class="status-pill pill-grey">
+                      <span class="status-dot"></span>
+                      <span>Disconnected</span>
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div class="metric-row">
+                    <span class="metric-label">Switch Status</span>
+                    <span id="ov-outer-switch" class="metric-value mono-value">—</span>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-label">Last Updated</span>
+                    <span id="ov-outer-updated" class="metric-value mono-value">—</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Card 2: SECURITY STATUS -->
+            <div class="col-12 col-md-6 col-xl-3">
+              <article class="ssb-card ssb-card-hover h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="card-eyebrow">Security Status</span>
+                    <span id="ov-sec-icon" class="icon-box grey">
+                      <i data-lucide="shield-alert" style="width: 18px; height: 18px;"></i>
+                    </span>
+                  </div>
+                  <div id="ov-sec-status" class="status-hero-value text-state-grey">UNAVAILABLE</div>
+                  <div class="mb-3">
+                    <span id="ov-sec-q-pill" class="status-pill pill-grey">
+                      <span class="status-dot"></span>
+                      <span>Q: —</span>
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div class="metric-row">
+                    <span class="metric-label">74HC74 Q Output</span>
+                    <span id="ov-sec-q" class="metric-value mono-value">—</span>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-label">Last Security Event</span>
+                    <span id="ov-sec-last" class="metric-value">—</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Card 3: INNER GATE -->
+            <div class="col-12 col-md-6 col-xl-3">
+              <article class="ssb-card ssb-card-hover h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="card-eyebrow">Inner Gate</span>
+                    <span id="ov-gate-icon" class="icon-box grey">
+                      <i data-lucide="door-closed" style="width: 18px; height: 18px;"></i>
+                    </span>
+                  </div>
+                  <div id="ov-gate-status" class="status-hero-value text-state-grey">UNAVAILABLE</div>
+                  <div class="mb-3">
+                    <span id="ov-inner-conn-pill" class="status-pill pill-grey">
+                      <span class="status-dot"></span>
+                      <span>Disconnected</span>
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div class="metric-row">
+                    <span class="metric-label">Servo Commanded</span>
+                    <span id="ov-gate-servo" class="metric-value mono-value">—</span>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-label">Last Gate Activity</span>
+                    <span id="ov-gate-last" class="metric-value">—</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Card 4: ACCESS STATUS -->
+            <div class="col-12 col-md-6 col-xl-3">
+              <article class="ssb-card ssb-card-hover h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="card-eyebrow">Access Status</span>
+                    <span id="ov-access-icon" class="icon-box grey">
+                      <i data-lucide="key-round" style="width: 18px; height: 18px;"></i>
+                    </span>
+                  </div>
+                  <div id="ov-access-status" class="status-hero-value text-state-grey">NONE</div>
+                  <div class="mb-3">
+                    <span id="ov-access-pill" class="status-pill pill-grey">
+                      <span class="status-dot"></span>
+                      <span>No attempts yet</span>
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div class="metric-row">
+                    <span class="metric-label">Successful Attempts</span>
+                    <span id="ov-access-granted" class="metric-value mono-value text-state-green">0</span>
+                  </div>
+                  <div class="metric-row">
+                    <span class="metric-label">Unsuccessful Attempts</span>
+                    <span id="ov-access-denied" class="metric-value mono-value text-state-red">0</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Dual-Arduino Gateway Strip & Recent Events Preview -->
+          <div class="row g-4">
+            <div class="col-12 col-lg-5">
+              <div class="ssb-card h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                  <div>
+                    <div class="card-eyebrow">USB Serial Gateway</div>
+                    <h2 class="editorial-title h5 mb-0 mt-1">Simultaneous Hardware Links</h2>
+                  </div>
+                  <button class="btn btn-editorial-outline btn-sm" data-goto-view="settings" type="button">
+                    Configure Ports
+                  </button>
+                </div>
+
+                <div class="p-3 rounded-3 mb-3" style="background-color: var(--bg-alabaster); border: 1px solid var(--border-sand);">
+                  <div class="d-flex align-items-center justify-content-between mb-1">
+                    <span class="fw-semibold">Arduino #1 — Outer Box</span>
+                    <span id="gw-outer-badge" class="status-pill pill-grey"><span class="status-dot"></span><span>Not Configured</span></span>
+                  </div>
+                  <div class="small text-muted-slate d-flex justify-content-between">
+                    <span>Port: <strong id="gw-outer-port" class="mono-value">Unassigned</strong></span>
+                    <span>Baud: <strong id="gw-outer-baud" class="mono-value">9600</strong></span>
+                  </div>
+                </div>
+
+                <div class="p-3 rounded-3" style="background-color: var(--bg-alabaster); border: 1px solid var(--border-sand);">
+                  <div class="d-flex align-items-center justify-content-between mb-1">
+                    <span class="fw-semibold">Arduino #2 — Inner Box</span>
+                    <span id="gw-inner-badge" class="status-pill pill-grey"><span class="status-dot"></span><span>Not Configured</span></span>
+                  </div>
+                  <div class="small text-muted-slate d-flex justify-content-between">
+                    <span>Port: <strong id="gw-inner-port" class="mono-value">Unassigned</strong></span>
+                    <span>Baud: <strong id="gw-inner-baud" class="mono-value">9600</strong></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-7">
+              <div class="ssb-card h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                  <div>
+                    <div class="card-eyebrow">Real-Time Feed</div>
+                    <h2 class="editorial-title h5 mb-0 mt-1">Latest Security &amp; Access Events</h2>
+                  </div>
+                  <button class="btn btn-editorial-outline btn-sm" data-goto-view="logs" type="button">
+                    View Full Timeline
+                  </button>
+                </div>
+                <div id="ov-recent-events" class="d-flex flex-column gap-2">
+                  <div class="text-muted-slate small py-3 text-center">Waiting for activity events...</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- VIEW 2: OUTER BOX MONITORING                            -->
+        <!-- ======================================================= -->
+        <section id="view-outer-box" class="view-section">
+          <div class="row g-4">
+            <div class="col-12 col-lg-7">
+              <div class="ssb-card h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                  <div>
+                    <div class="card-eyebrow">Arduino UNO #1 · Tamper &amp; Latch</div>
+                    <h2 class="editorial-title h4 mb-0 mt-1">Outer Box Telemetry</h2>
+                  </div>
+                  <span id="ob-conn-pill" class="status-pill pill-grey">
+                    <span class="status-dot"></span>
+                    <span>Disconnected</span>
+                  </span>
+                </div>
+
+                <div class="row g-3 mb-4">
+                  <div class="col-12 col-sm-6">
+                    <div class="p-3 rounded-3" style="background-color: var(--bg-alabaster); border: 1px solid var(--border-sand);">
+                      <div class="card-eyebrow">Outer Box Status</div>
+                      <div id="ob-box-status" class="status-hero-value text-state-grey mb-0">UNAVAILABLE</div>
+                    </div>
+                  </div>
+                  <div class="col-12 col-sm-6">
+                    <div class="p-3 rounded-3" style="background-color: var(--bg-alabaster); border: 1px solid var(--border-sand);">
+                      <div class="card-eyebrow">Security Condition</div>
+                      <div id="ob-sec-status" class="status-hero-value text-state-grey mb-0">UNAVAILABLE</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="metric-row">
+                  <span class="metric-label">Tamper Switch State</span>
+                  <span id="ob-switch-state" class="metric-value mono-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">74HC74 D Flip-Flop Q Output</span>
+                  <span id="ob-q-output" class="metric-value mono-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Last Status Change</span>
+                  <span id="ob-last-change" class="metric-value mono-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Last Serial Update (~500 ms cycle)</span>
+                  <span id="ob-last-updated" class="metric-value mono-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Serial Port &amp; Baud Rate</span>
+                  <span id="ob-port-info" class="metric-value mono-value">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+              <div class="ssb-card mb-4">
+                <div class="card-eyebrow mb-1">Hardware Pin Assignments</div>
+                <h3 class="editorial-title h5 mb-3">Outer Box Arduino UNO R3</h3>
+                <div class="metric-row">
+                  <span class="metric-label">Tamper / Limit Switch</span>
+                  <span class="metric-value mono-value">Pin D2 (INPUT_PULLUP)</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">74HC74 Q Output</span>
+                  <span class="metric-value mono-value">Pin D4 (INPUT)</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">74HC74 Reset / Clear</span>
+                  <span class="metric-value mono-value">Pin D8 (OUTPUT)</span>
+                </div>
+                <p class="small text-muted-slate mt-3 mb-0">
+                  Flip-flop reset and physical tamper verification are handled strictly in hardware. Remote reset is intentionally disabled.
+                </p>
+              </div>
+
+              <div class="ssb-card">
+                <div class="card-eyebrow mb-1">Outer Box History</div>
+                <h3 class="editorial-title h5 mb-3">Recent Outer Box Events</h3>
+                <div id="ob-recent-events" class="d-flex flex-column gap-2">
+                  <div class="text-muted-slate small">No outer-box events recorded yet.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- VIEW 3: INNER BOX MONITORING                            -->
+        <!-- ======================================================= -->
+        <section id="view-inner-box" class="view-section">
+          <div class="row g-4">
+            <div class="col-12 col-lg-7">
+              <div class="ssb-card h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                  <div>
+                    <div class="card-eyebrow">Arduino UNO #2 · Keypad &amp; Gate</div>
+                    <h2 class="editorial-title h4 mb-0 mt-1">Inner Box Access Control</h2>
+                  </div>
+                  <span id="ib-conn-pill" class="status-pill pill-grey">
+                    <span class="status-dot"></span>
+                    <span>Disconnected</span>
+                  </span>
+                </div>
+
+                <div class="row g-3 mb-4">
+                  <div class="col-12 col-sm-6">
+                    <div class="p-3 rounded-3" style="background-color: var(--bg-alabaster); border: 1px solid var(--border-sand);">
+                      <div class="card-eyebrow">Gate Status</div>
+                      <div id="ib-gate-status" class="status-hero-value text-state-grey mb-0">UNAVAILABLE</div>
+                    </div>
+                  </div>
+                  <div class="col-12 col-sm-6">
+                    <div class="p-3 rounded-3" style="background-color: var(--bg-alabaster); border: 1px solid var(--border-sand);">
+                      <div class="card-eyebrow">Commanded Servo Angle</div>
+                      <div id="ib-servo-angle" class="status-hero-value mono-value text-state-grey mb-0">—</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="metric-row">
+                  <span class="metric-label">USB Connection</span>
+                  <span id="ib-usb-status" class="status-pill pill-grey"><span class="status-dot"></span><span>DISCONNECTED</span></span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Serial Heartbeat (1s)</span>
+                  <span id="ib-heartbeat-status" class="status-pill pill-grey"><span class="status-dot"></span><span>NONE</span></span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Last Heartbeat Received</span>
+                  <span id="ib-last-heartbeat" class="metric-value mono-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Last Access Attempt</span>
+                  <span id="ib-last-access-result" class="metric-value">NONE</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Last Access Time</span>
+                  <span id="ib-last-access-time" class="metric-value mono-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Total Successful Access Attempts</span>
+                  <span id="ib-granted-count" class="metric-value mono-value text-state-green">0</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Total Unsuccessful Access Attempts</span>
+                  <span id="ib-denied-count" class="metric-value mono-value text-state-red">0</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Last Gate Activity</span>
+                  <span id="ib-last-gate-activity" class="metric-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Serial Port &amp; Baud Rate</span>
+                  <span id="ib-port-info" class="metric-value mono-value">—</span>
+                </div>
+                <p class="small text-muted-slate mt-3 mb-0">
+                  <strong>Privacy &amp; Security Notice:</strong> Keypad digits and passwords are never transmitted over Serial, displayed in the dashboard, or saved in logs. Servo angle reflects the angle commanded by the Inner Box Arduino.
+                </p>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+              <div class="ssb-card mb-4">
+                <div class="card-eyebrow mb-1">Hardware Pin Assignments</div>
+                <h3 class="editorial-title h5 mb-3">Inner Box Arduino UNO R3</h3>
+                <div class="metric-row">
+                  <span class="metric-label">4×4 Keypad Rows (R1–R4)</span>
+                  <span class="metric-value mono-value">D2, D3, D4, D5</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">4×4 Keypad Cols (C1–C4)</span>
+                  <span class="metric-value mono-value">D6, D7, D8, D9</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">SG90 Servo Signal</span>
+                  <span class="metric-value mono-value">Pin D10 (0° / 90°)</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Piezo Buzzer</span>
+                  <span class="metric-value mono-value">Pin D13</span>
+                </div>
+                <p class="small text-muted-slate mt-3 mb-0">
+                  Gate access can only be triggered via the physical 4×4 keypad. Remote unlock is intentionally disabled.
+                </p>
+              </div>
+
+              <div class="ssb-card">
+                <div class="card-eyebrow mb-1">Inner Box History</div>
+                <h3 class="editorial-title h5 mb-3">Recent Inner Box Events</h3>
+                <div id="ib-recent-events" class="d-flex flex-column gap-2">
+                  <div class="text-muted-slate small">No inner-box events recorded yet.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- VIEW 4: ACTIVITY LOGS                                   -->
+        <!-- ======================================================= -->
+        <section id="view-logs" class="view-section">
+          <div class="ssb-card">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+              <div>
+                <div class="card-eyebrow">SQLite Persistent Audit Trail</div>
+                <h2 class="editorial-title h4 mb-0 mt-1">Activity Timeline</h2>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <button id="refresh-logs-btn" class="btn btn-editorial-outline btn-sm" type="button">
+                  <i data-lucide="refresh-cw" style="width: 14px; height: 14px;" class="me-1"></i>
+                  Refresh
+                </button>
+                <button id="clear-logs-open-modal-btn" class="btn btn-outline-danger btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#clearLogsModal">
+                  <i data-lucide="trash-2" style="width: 14px; height: 14px;" class="me-1"></i>
+                  Clear History
+                </button>
+              </div>
+            </div>
+
+            <div class="row g-3 align-items-center mb-3">
+              <div class="col-12 col-lg-8 d-flex flex-wrap gap-2" id="log-filter-chips">
+                <button class="filter-chip active" data-category="ALL" type="button">All Events</button>
+                <button class="filter-chip" data-category="OUTER_BOX" type="button">Outer Box</button>
+                <button class="filter-chip" data-category="INNER_BOX" type="button">Inner Box</button>
+                <button class="filter-chip" data-category="SECURITY" type="button">Security Alerts</button>
+                <button class="filter-chip" data-category="ACCESS" type="button">Access Events</button>
+                <button class="filter-chip" data-category="CONNECTION" type="button">Connection Events</button>
+              </div>
+              <div class="col-12 col-lg-4">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white" style="border-color: var(--border-sand);">
+                    <i data-lucide="search" style="width: 14px; height: 14px;"></i>
+                  </span>
+                  <input id="log-search-input" type="search" class="form-control" placeholder="Search events, device, or status..." />
+                </div>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table ssb-table align-middle">
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Source Device</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-table-body">
+                  <tr>
+                    <td colspan="6" class="text-center text-muted-slate py-4">Loading activity logs...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-3 small text-muted-slate">
+              <span id="logs-total-count">0 events</span>
+              <span>Newest events displayed first · Deduplicated state transitions</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- VIEW 4B: SECURITY MONITORING (AUTOMATIC WEBCAM CAPTURE) -->
+        <!-- ======================================================= -->
+        <section id="view-security-monitoring" class="view-section">
+          <div class="row g-4 mb-4">
+            <!-- Laptop Webcam Status & Privacy Card -->
+            <div class="col-12 col-lg-5">
+              <div class="ssb-card h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                  <div>
+                    <div class="card-eyebrow">Laptop Built-in Webcam</div>
+                    <h2 class="editorial-title h4 mb-0 mt-1">Automatic Capture Unit</h2>
+                  </div>
+                  <span id="sec-camera-pill" class="status-pill pill-grey">
+                    <span class="status-dot"></span>
+                    <span>Initializing</span>
+                  </span>
+                </div>
+
+                <div id="sec-webcam-preview-wrap" class="rounded-3 overflow-hidden mb-3 d-none" style="border: 1px solid var(--border-sand); background: #141413;">
+                  <video id="sec-webcam-preview-visible" autoplay muted playsinline class="w-100 d-block" style="max-height: 220px; object-fit: cover;"></video>
+                </div>
+
+                <div id="sec-webcam-placeholder" class="p-4 rounded-3 text-center mb-3" style="background-color: var(--bg-alabaster); border: 1px dashed var(--border-sand);">
+                  <i data-lucide="video-off" style="width: 28px; height: 28px;" class="text-muted-slate mb-2"></i>
+                  <div class="small text-muted-slate">Camera standby preview unavailable</div>
+                </div>
+
+                <p id="sec-camera-message" class="small text-muted-slate mb-3">
+                  Requesting webcam permission...
+                </p>
+
+                <div class="metric-row">
+                  <span class="metric-label">Capture Interval (3 JPEG Photos)</span>
+                  <select id="sec-capture-interval" class="form-select form-select-sm w-auto mono-value">
+                    <option value="500">500 ms</option>
+                    <option value="700" selected>700 ms</option>
+                    <option value="1000">1000 ms</option>
+                    <option value="1500">1500 ms</option>
+                    <option value="2000">2000 ms</option>
+                  </select>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Total Security Events</span>
+                  <span id="sec-total-events-count" class="metric-value mono-value">0</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Pending Upload Retries</span>
+                  <span id="sec-pending-retries" class="metric-value mono-value">0</span>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  <button id="sec-retry-camera-btn" class="btn btn-editorial-outline btn-sm" type="button">
+                    <i data-lucide="camera" style="width: 14px; height: 14px;" class="me-1"></i>
+                    Enable / Retry Webcam
+                  </button>
+                  <button id="sec-refresh-events-btn" class="btn btn-editorial-outline btn-sm" type="button">
+                    <i data-lucide="refresh-cw" style="width: 14px; height: 14px;" class="me-1"></i>
+                    Refresh Events
+                  </button>
+                </div>
+                <p class="small text-muted-slate mt-3 mb-0">
+                  <strong>Privacy Notice:</strong> The webcam activates only while this dashboard is open. It never records continuous video and uploads 3 JPEG photographs to private Supabase Storage strictly when the Outer Box transitions from CLOSED to OPEN.
+                </p>
+              </div>
+            </div>
+
+            <!-- Latest Outer Box Opening Event -->
+            <div class="col-12 col-lg-7">
+              <div class="ssb-card h-100">
+                <div class="card-eyebrow mb-1">Latest Incident Snapshot</div>
+                <h2 class="editorial-title h4 mb-3">Latest Outer Box Opening Event</h2>
+                <div id="sec-latest-event-card">
+                  <div class="text-muted-slate small py-3">Loading security events...</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Historical Security Event List -->
+          <div class="ssb-card">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+              <div>
+                <div class="card-eyebrow">Supabase Storage &amp; Firestore Audit</div>
+                <h2 class="editorial-title h4 mb-0 mt-1">Security Event History &amp; Photo Gallery</h2>
+              </div>
+            </div>
+            <div id="sec-events-history-list" class="d-flex flex-column gap-3">
+              <div class="text-muted-slate small py-3">Loading security event history...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- VIEW 5: NOTIFICATIONS (FIREBASE FCM & MOBILE PWA)       -->
+        <!-- ======================================================= -->
+        <section id="view-notifications" class="view-section">
+          <div class="row g-4">
+            <div class="col-12 col-lg-6">
+              <div class="ssb-card mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                  <div>
+                    <div class="card-eyebrow">Firebase Cloud Messaging</div>
+                    <h2 class="editorial-title h4 mb-0 mt-1">Mobile Push Status</h2>
+                  </div>
+                  <span id="notif-overall-badge" class="status-pill pill-grey">
+                    <span class="status-dot"></span>
+                    <span>Checking...</span>
+                  </span>
+                </div>
+
+                <div class="metric-row">
+                  <span class="metric-label">Firebase Connection Status</span>
+                  <span id="notif-firebase-sdk-status" class="metric-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Browser Notification Permission</span>
+                  <span id="notif-permission-state" class="metric-value mono-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Backend Firebase Admin SDK</span>
+                  <span id="notif-admin-status" class="metric-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Web Push Client Config</span>
+                  <span id="notif-web-status" class="metric-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Registered Devices / Tokens</span>
+                  <span id="notif-device-count" class="metric-value mono-value">0</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Last Security Alert</span>
+                  <span id="notif-last-security-alert" class="metric-value mono-value">—</span>
+                </div>
+
+                <div id="notif-config-warning" class="alert alert-warning small mt-3 mb-3 d-none" role="alert"></div>
+                <div id="notif-diagnostic-detail" class="alert alert-danger small mt-3 mb-3 d-none" role="alert"></div>
+
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  <button id="enable-push-btn" class="btn btn-terracotta" type="button">
+                    <i data-lucide="bell-plus" style="width: 16px; height: 16px;" class="me-1"></i>
+                    <span id="enable-push-label">Enable Notifications</span>
+                  </button>
+                  <button id="test-push-btn" class="btn btn-editorial-outline" type="button">
+                    <i data-lucide="send" style="width: 16px; height: 16px;" class="me-1"></i>
+                    Test Notification
+                  </button>
+                </div>
+              </div>
+
+              <div class="ssb-card mb-4">
+                <div class="card-eyebrow mb-1">Registered Endpoints</div>
+                <h3 class="editorial-title h5 mb-3">Connected Mobile &amp; Desktop Browsers</h3>
+                <div id="registered-devices-list" class="d-flex flex-column gap-2">
+                  <div class="small text-muted-slate">No FCM device tokens registered yet.</div>
+                </div>
+              </div>
+
+              <div class="ssb-card">
+                <div class="card-eyebrow mb-1">Delivery Audit</div>
+                <h3 class="editorial-title h5 mb-3">Notification History</h3>
+                <div id="notification-history-list" class="d-flex flex-column gap-2">
+                  <div class="small text-muted-slate">No notifications dispatched yet.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+              <div class="ssb-card mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                  <div>
+                    <div class="card-eyebrow">Alert Routing</div>
+                    <h2 class="editorial-title h4 mb-0 mt-1">Notification Preferences</h2>
+                  </div>
+                </div>
+
+                <div class="form-check form-switch py-2 border-bottom" style="border-color: var(--border-sand) !important;">
+                  <input class="form-check-input" type="checkbox" id="pref-push-enabled" checked />
+                  <label class="form-check-label fw-semibold" for="pref-push-enabled">Enable Push Notifications (Master Switch)</label>
+                </div>
+
+                <div class="form-check form-switch py-2 border-bottom" style="border-color: var(--border-sand) !important;">
+                  <input class="form-check-input" type="checkbox" id="pref-critical-security" checked />
+                  <label class="form-check-label" for="pref-critical-security">
+                    <span class="fw-medium">Critical Security Alerts</span>
+                    <div class="small text-muted-slate">Outer box opened &amp; 74HC74 tampering detected (recommended on)</div>
+                  </label>
+                </div>
+
+                <div class="form-check form-switch py-2 border-bottom" style="border-color: var(--border-sand) !important;">
+                  <input class="form-check-input" type="checkbox" id="pref-access-denied" checked />
+                  <label class="form-check-label" for="pref-access-denied">
+                    <span class="fw-medium">Wrong Password Attempts (Access Denied)</span>
+                    <div class="small text-muted-slate">Immediate alert when an incorrect passcode is entered</div>
+                  </label>
+                </div>
+
+                <div class="form-check form-switch py-2 border-bottom" style="border-color: var(--border-sand) !important;">
+                  <input class="form-check-input" type="checkbox" id="pref-access-granted" checked />
+                  <label class="form-check-label" for="pref-access-granted">
+                    <span class="fw-medium">Successful Access (Access Granted)</span>
+                  </label>
+                </div>
+
+                <div class="form-check form-switch py-2 border-bottom" style="border-color: var(--border-sand) !important;">
+                  <input class="form-check-input" type="checkbox" id="pref-gate-activity" />
+                  <label class="form-check-label" for="pref-gate-activity">
+                    <span class="fw-medium">Inner Gate Open / Auto-Close Alerts</span>
+                  </label>
+                </div>
+
+                <div class="form-check form-switch py-2 border-bottom" style="border-color: var(--border-sand) !important;">
+                  <input class="form-check-input" type="checkbox" id="pref-connection-alerts" checked />
+                  <label class="form-check-label" for="pref-connection-alerts">
+                    <span class="fw-medium">Arduino Disconnect / Reconnect Alerts</span>
+                  </label>
+                </div>
+
+                <div class="form-check form-switch py-2">
+                  <input class="form-check-input" type="checkbox" id="pref-non-critical" checked />
+                  <label class="form-check-label" for="pref-non-critical">
+                    <span class="fw-medium">Allow Non-Critical Notifications</span>
+                    <div class="small text-muted-slate">Uncheck to mute non-critical access/gate/reconnect updates</div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="ssb-card">
+                <div class="card-eyebrow mb-1">Android Chrome Setup</div>
+                <h3 class="editorial-title h5 mb-3">Receive Alerts on Your Android Phone</h3>
+                <ol class="small text-muted-slate ps-3 mb-2 d-flex flex-column gap-2">
+                  <li>Host the app over <strong>HTTPS</strong> (e.g. Cloudflare Tunnel, ngrok, or Render/Railway) — Android Chrome requires HTTPS for Web Push (localhost works for laptop testing).</li>
+                  <li>Open the HTTPS URL in <strong>Android Chrome</strong>, tap <strong>Menu (⋮) → Install app</strong> (or Add to Home screen) to install as a PWA.</li>
+                  <li>Open the <strong>Notifications</strong> tab and tap <strong>Register This Device</strong>, then tap <strong>Allow</strong> when Chrome requests notification permission.</li>
+                  <li>Tap <strong>Send Test Notification</strong> to verify delivery on your phone.</li>
+                </ol>
+                <p class="small text-muted-slate mb-0">
+                  <strong>Important:</strong> In this USB serial architecture, your Windows 11 laptop must stay powered on with both Arduino UNOs plugged in and the Node.js backend running to detect and forward live hardware events.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- VIEW 6: SETTINGS                                        -->
+        <!-- ======================================================= -->
+        <section id="view-settings" class="view-section">
+          <div class="row g-4">
+            <!-- Hardware Serial Settings -->
+            <div class="col-12 col-lg-7">
+              <div class="ssb-card h-100">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                  <div>
+                    <div class="card-eyebrow">Dual USB Serial Gateway</div>
+                    <h2 class="editorial-title h4 mb-0 mt-1">Arduino COM Port Configuration</h2>
+                  </div>
+                  <button id="scan-ports-btn" class="btn btn-editorial-outline btn-sm" type="button">
+                    <i data-lucide="radar" style="width: 15px; height: 15px;" class="me-1"></i>
+                    Rescan COM Ports
+                  </button>
+                </div>
+
+                <div class="alert alert-light border small mb-4" style="border-color: var(--border-sand) !important; background-color: var(--bg-alabaster);">
+                  Close <strong>Arduino IDE Serial Monitor</strong> before connecting. Only one program on Windows 11 can access each COM port at a time.
+                </div>
+
+                <form id="serial-config-form">
+                  <!-- Outer Box Config -->
+                  <div class="p-3 rounded-3 mb-3" style="border: 1px solid var(--border-sand); background-color: var(--bg-alabaster);">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                      <div>
+                        <span class="fw-semibold">Connection 1 — Outer Box Arduino</span>
+                        <div class="small text-muted-slate">Tamper Switch (D2) &amp; 74HC74 (D4/D8)</div>
+                      </div>
+                      <span id="set-outer-conn-pill" class="status-pill pill-grey"><span class="status-dot"></span><span>Disconnected</span></span>
+                    </div>
+
+                    <div class="row g-3">
+                      <div class="col-12 col-sm-7">
+                        <label class="form-label small fw-medium" for="set-outer-port">Outer Box COM Port</label>
+                        <select id="set-outer-port" class="form-select mono-value"></select>
+                      </div>
+                      <div class="col-12 col-sm-5">
+                        <label class="form-label small fw-medium" for="set-outer-baud">Baud Rate</label>
+                        <select id="set-outer-baud" class="form-select mono-value">
+                          <option value="9600">9600</option>
+                          <option value="19200">19200</option>
+                          <option value="38400">38400</option>
+                          <option value="57600">57600</option>
+                          <option value="115200">115200</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                      <button id="reconnect-outer-btn" class="btn btn-editorial-outline btn-sm" type="button">
+                        <i data-lucide="plug-zap" style="width: 14px; height: 14px;" class="me-1"></i>
+                        Reconnect Outer
+                      </button>
+                      <button id="disconnect-outer-btn" class="btn btn-editorial-outline btn-sm" type="button">
+                        Disconnect
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Inner Box Config -->
+                  <div class="p-3 rounded-3 mb-4" style="border: 1px solid var(--border-sand); background-color: var(--bg-alabaster);">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                      <div>
+                        <span class="fw-semibold">Connection 2 — Inner Box Arduino</span>
+                        <div class="small text-muted-slate">4×4 Keypad (D2–D9), Servo (D10), Buzzer (D13)</div>
+                      </div>
+                      <span id="set-inner-conn-pill" class="status-pill pill-grey"><span class="status-dot"></span><span>Disconnected</span></span>
+                    </div>
+
+                    <div class="row g-3">
+                      <div class="col-12 col-sm-7">
+                        <label class="form-label small fw-medium" for="set-inner-port">Inner Box COM Port</label>
+                        <select id="set-inner-port" class="form-select mono-value"></select>
+                      </div>
+                      <div class="col-12 col-sm-5">
+                        <label class="form-label small fw-medium" for="set-inner-baud">Baud Rate</label>
+                        <select id="set-inner-baud" class="form-select mono-value">
+                          <option value="9600">9600</option>
+                          <option value="19200">19200</option>
+                          <option value="38400">38400</option>
+                          <option value="57600">57600</option>
+                          <option value="115200">115200</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                      <button id="reconnect-inner-btn" class="btn btn-editorial-outline btn-sm" type="button">
+                        <i data-lucide="plug-zap" style="width: 14px; height: 14px;" class="me-1"></i>
+                        Reconnect Inner
+                      </button>
+                      <button id="disconnect-inner-btn" class="btn btn-editorial-outline btn-sm" type="button">
+                        Disconnect
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="serial-save-error" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+                  <button type="submit" class="btn btn-terracotta">
+                    <i data-lucide="save" style="width: 16px; height: 16px;" class="me-1"></i>
+                    Save Port Configuration &amp; Connect
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Detected Ports & System Settings -->
+            <div class="col-12 col-lg-5">
+              <div class="ssb-card mb-4">
+                <div class="card-eyebrow mb-1">Windows 11 Device Discovery</div>
+                <h3 class="editorial-title h5 mb-3">Detected Serial Ports</h3>
+                <div id="detected-ports-list" class="d-flex flex-column gap-2">
+                  <div class="small text-muted-slate">Scanning ports...</div>
+                </div>
+              </div>
+
+              <div class="ssb-card">
+                <div class="card-eyebrow mb-1">Gateway Diagnostics</div>
+                <h3 class="editorial-title h5 mb-3">System &amp; Database Status</h3>
+                <div class="metric-row">
+                  <span class="metric-label">Backend Socket.IO</span>
+                  <span id="sys-backend-status" class="metric-value text-state-grey">Checking...</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">SQLite Database</span>
+                  <span id="sys-db-status" class="metric-value text-state-grey">Checking...</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Last Hardware Communication</span>
+                  <span id="sys-last-hw" class="metric-value mono-value">—</span>
+                </div>
+                <div class="metric-row">
+                  <span class="metric-label">Push Notifications</span>
+                  <button class="btn btn-editorial-outline btn-sm" data-goto-view="notifications" type="button">
+                    Manage Alerts
+                  </button>
+                </div>
+
+                <div class="mt-3 pt-3 border-top" style="border-color: var(--border-sand) !important;">
+                  <button class="btn btn-outline-danger btn-sm w-100" type="button" data-bs-toggle="modal" data-bs-target="#clearLogsModal">
+                    <i data-lucide="trash-2" style="width: 14px; height: 14px;" class="me-1"></i>
+                    Clear Activity History
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal for Clearing Activity History -->
+  <div class="modal fade" id="clearLogsModal" tabindex="-1" aria-labelledby="clearLogsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--border-sand);">
+        <div class="modal-header" style="border-bottom: 1px solid var(--border-sand);">
+          <h5 class="modal-title editorial-title" id="clearLogsModalLabel">Clear Activity History?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small text-muted-slate">
+          This will permanently delete all recorded security, access, and hardware connection events from the SQLite database. Live hardware state will remain intact.
+        </div>
+        <div class="modal-footer" style="border-top: 1px solid var(--border-sand);">
+          <button type="button" class="btn btn-editorial-outline btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="confirm-clear-logs-btn" class="btn btn-danger btn-sm">Yes, Clear History</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Size Security Photograph Lightbox Modal -->
+  <div class="modal fade" id="photoLightboxModal" tabindex="-1" aria-labelledby="photoLightboxModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--border-sand);">
+        <div class="modal-header" style="border-bottom: 1px solid var(--border-sand);">
+          <h5 class="modal-title editorial-title" id="photoLightboxModalLabel">Security Photograph</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body text-center bg-dark p-2">
+          <img id="lightbox-photo-img" src="" alt="Full-size security capture" class="img-fluid rounded" style="max-height: 75vh;" />
+        </div>
+        <div class="modal-footer" style="border-top: 1px solid var(--border-sand);">
+          <a id="lightbox-open-newtab" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-editorial-outline btn-sm">Open in New Tab</a>
+          <button type="button" class="btn btn-terracotta btn-sm" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden always-mounted video element so background-tab canvas capture never suspends -->
+  <video id="sec-webcam-video" autoplay muted playsinline style="position: fixed; bottom: 0; right: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; z-index: -1;"></video>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="ssb-toast-container" aria-live="polite"></div>
+
+  <!-- Local Vendor Scripts + Modular Firebase & Application Scripts -->
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/vendor/lucide/lucide.min.js"></script>
+  <script src="/vendor/socket.io/socket.io.min.js"></script>
+
+  <script type="module" src="/js/firebase.js"></script>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <script src="/js/outerBox.js"></script>
+  <script src="/js/innerBox.js"></script>
+  <script src="/js/cameraCapture.js"></script>
+  <script src="/js/securityMonitoring.js"></script>
+  <script src="/js/logs.js"></script>
+  <script src="/js/notifications.js"></script>
+  <script src="/js/settings.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

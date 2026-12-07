@@ -1,0 +1,45 @@
+{
+  "name": "smart-security-box",
+  "version": "1.0.0",
+  "description": "SMART SECURITY BOX - Dual-Arduino IoT Monitoring System with USB Serial, SQLite, Socket.IO, and Firebase Web Push",
+  "main": "backend/server.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "gateway": "node scripts/run-gateway.js",
+    "generate-vapid": "node config/generate-vapid.js",
+    "test": "node scripts/test-smart-security-box.js",
+    "test:legacy": "node scripts/test-e2e.js"
+  },
+  "keywords": [
+    "iot",
+    "esp32",
+    "pwa",
+    "web-push",
+    "vapid",
+    "sqlite",
+    "tamper-alert"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@serialport/parser-readline": "^13.0.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "bcryptjs": "^2.4.3",
+    "bootstrap": "^5.3.9",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "lucide": "^1.88.0",
+    "serialport": "^13.0.0",
+    "socket.io": "^4.8.4",
+    "web-push": "^3.6.7"
+  }
+}

@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+firebase-service-account*.json
+*firebase-adminsdk*.json
+*service-account*.json
+serviceAccountKey*.json
+
+# SQLite database files
+database/*.db
+database/*.db-shm
+database/*.db-wal
+database/*.sqlite
+database/*.sqlite-*
+
+# ESP32 local secrets (never commit Wi-Fi passwords or device secrets)
+firmware/CaseGuard_ESP32/secrets.h
+
+# Certificates & keys
+*.pem
+*.key
+*.crt
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
+npm-debug.log*
+*.tmp
+*.bak
+
+# Deployment & build artifacts
+.vercel/
+frontend/vendor/
+dist/
+build/
+.output/
+.cloudflared/
