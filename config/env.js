@@ -44,9 +44,63 @@ const firebaseServiceAccountPath = serviceAccountPathEnv
   ? (path.isAbsolute(serviceAccountPathEnv) ? serviceAccountPathEnv : path.resolve(ROOT_DIR, serviceAccountPathEnv))
   : '';
 
+/**
+ * Normalizes a Firebase Admin PEM private key pasted from JSON or environment
+ * dashboards (quotes, trailing commas, single/double-escaped newlines, CRLF,
+ * or single-line space-flattened PEM) while preserving valid PEM formatting.
+ */
+function normalizeFirebasePrivateKey(rawKey) {
+  let key = String(rawKey || '').trim();
+  if (!key) return '';
+
+  if (key.endsWith(',')) {
+    key = key.slice(0, -1).trim();
+  }
+
+  if (key.startsWith('"') && key.endsWith('"') && key.length >= 2) {
+    try {
+      const parsed = JSON.parse(key);
+      key = typeof parsed === 'string' ? parsed.trim() : key.slice(1, -1).trim();
+    } catch {
+      key = key.slice(1, -1).trim();
+    }
+  } else if (key.startsWith("'") && key.endsWith("'") && key.length >= 2) {
+    key = key.slice(1, -1).trim();
+  }
+
+  key = key
+    .replace(/\\\\r\\\\n/g, '\n')
+    .replace(/\\\\n/g, '\n')
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .trim();
+
+  const pemMatch = key.match(/^(-----BEGIN [A-Z0-9 ]+-----)([\s\S]+?)(-----END [A-Z0-9 ]+-----)$/);
+  if (pemMatch) {
+    const [, header, bodyRaw, footer] = pemMatch;
+    if (!bodyRaw.includes('\n')) {
+      const compactBody = bodyRaw.replace(/\s+/g, '');
+      if (compactBody.length > 0 && /^[A-Za-z0-9+/=]+$/.test(compactBody)) {
+        const lines = compactBody.match(/.{1,64}/g) || [];
+        return `${header}\n${lines.join('\n')}\n${footer}\n`;
+      }
+    } else {
+      const normalizedLines = key
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      return `${normalizedLines.join('\n')}\n`;
+    }
+  }
+
+  return key;
+}
+
 const firebaseProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
 const firebaseClientEmail = (process.env.FIREBASE_CLIENT_EMAIL || '').trim();
-const firebasePrivateKey = (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n').trim();
+const firebasePrivateKey = normalizeFirebasePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
 
 const firebaseAdminConfigured = Boolean(
   firebaseServiceAccountPath || (firebaseProjectId && firebaseClientEmail && firebasePrivateKey)
@@ -103,6 +157,7 @@ const config = {
     timeoutMs: Number.parseInt(process.env.GATEWAY_TIMEOUT_MS || '25000', 10) || 25000,
   },
   firebase: {
+    normalizePrivateKey: normalizeFirebasePrivateKey,
     adminConfigured: firebaseAdminConfigured,
     serviceAccountPath: firebaseServiceAccountPath,
     projectId: firebaseProjectId,

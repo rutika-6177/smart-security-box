@@ -1153,6 +1153,85 @@ async function runTests() {
       }
     });
 
+    await test('Firebase Admin private key normalization handles quoted, escaped, CRLF, flattened, and invalid PEMs safely', async () => {
+      const { privateKey: syntheticPem } = crypto.generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+      });
+
+      const variants = [
+        ['validPem', syntheticPem],
+        ['singleQuotedPem', `'${syntheticPem}'`],
+        ['doubleQuotedJsonPem', JSON.stringify(syntheticPem)],
+        ['trailingCommaJsonPem', `${JSON.stringify(syntheticPem)},`],
+        ['escapedNewlines', syntheticPem.replace(/\n/g, '\\n')],
+        ['escapedCrlf', syntheticPem.replace(/\n/g, '\\r\\n')],
+        ['doubleEscapedNewlines', syntheticPem.replace(/\n/g, '\\\\n')],
+        ['windowsCrlf', syntheticPem.replace(/\n/g, '\r\n')],
+        ['spaceFlattenedPem', syntheticPem.replace(/\n+/g, ' ').trim()],
+      ];
+
+      const prevCfg = {
+        adminConfigured: config.firebase.adminConfigured,
+        serviceAccountPath: config.firebase.serviceAccountPath,
+        projectId: config.firebase.projectId,
+        clientEmail: config.firebase.clientEmail,
+        privateKey: config.firebase.privateKey,
+      };
+
+      try {
+        for (const [label, rawVariant] of variants) {
+          const normalized = config.firebase.normalizePrivateKey(rawVariant);
+          assert.equal(normalized, syntheticPem, `Expected clean PEM output for ${label}`);
+
+          for (const appInstance of getApps()) {
+            await deleteApp(appInstance);
+          }
+          notificationService.resetAdminForTest();
+          config.firebase.serviceAccountPath = '';
+          config.firebase.projectId = 'smart-security-box-synthetic-test';
+          config.firebase.clientEmail = 'firebase-adminsdk-test@smart-security-box-synthetic-test.iam.gserviceaccount.com';
+          config.firebase.privateKey = normalized;
+          config.firebase.adminConfigured = true;
+
+          const ok = notificationService.initFirebaseAdmin();
+          assert.equal(ok, true, `initFirebaseAdmin should succeed for ${label}`);
+          assert.equal(notificationService.getStatus().initError, null);
+        }
+
+        // Empty quotes normalize to '' cleanly
+        assert.equal(config.firebase.normalizePrivateKey('""'), '');
+
+        // Incomplete / invalid key fails safely with clear diagnostic error
+        for (const appInstance of getApps()) {
+          await deleteApp(appInstance);
+        }
+        notificationService.resetAdminForTest();
+        config.firebase.serviceAccountPath = '';
+        config.firebase.projectId = 'smart-security-box-synthetic-test';
+        config.firebase.clientEmail = 'firebase-adminsdk-test@smart-security-box-synthetic-test.iam.gserviceaccount.com';
+        config.firebase.privateKey = config.firebase.normalizePrivateKey('"-----BEGIN PRIVATE KEY----- incomplete-body"');
+        config.firebase.adminConfigured = true;
+
+        const invalidOk = notificationService.initFirebaseAdmin();
+        assert.equal(invalidOk, false);
+        const st = notificationService.getStatus();
+        assert.equal(st.fcmAdminReady, false);
+        assert.ok(st.initError && st.initError.toLowerCase().includes('private key'));
+      } finally {
+        for (const appInstance of getApps()) {
+          await deleteApp(appInstance);
+        }
+        config.firebase.adminConfigured = prevCfg.adminConfigured;
+        config.firebase.serviceAccountPath = prevCfg.serviceAccountPath;
+        config.firebase.projectId = prevCfg.projectId;
+        config.firebase.clientEmail = prevCfg.clientEmail;
+        config.firebase.privateKey = prevCfg.privateKey;
+        notificationService.resetAdminForTest();
+      }
+    });
+
     console.log(`\nAll ${passed} SMART SECURITY BOX integration tests passed!`);
   } finally {
     await serialManager.shutdown();
