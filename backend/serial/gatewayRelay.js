@@ -45,8 +45,9 @@ class GatewayRelay {
   async postIngest(payload) {
     if (!this.isEnabled()) return null;
 
+    const timeoutMs = Math.max(Number.parseInt(config.gateway?.timeoutMs, 10) || 25000, 1000);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const res = await fetch(`${this.remoteUrl}/api/gateway/ingest`, {

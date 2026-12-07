@@ -30,6 +30,8 @@ process.env.SUPABASE_URL = '';
 process.env.SUPABASE_SERVICE_ROLE_KEY = '';
 process.env.SUPABASE_STORAGE_BUCKET = 'security-events';
 
+const vm = require('node:vm');
+const config = require('../config/env');
 const { initDatabase, closeDatabase } = require('../database/db');
 const stateManager = require('../backend/services/stateManager');
 const serialManager = require('../backend/serial/serialManager');
@@ -979,6 +981,176 @@ async function runTests() {
         }),
       });
       assert.equal(diagRes.status, 200);
+    });
+
+    await test('Deployment prep: vercel.json config, strict Express CORS, frontend remote Socket.IO resolution, and gateway timeout', async () => {
+      // 1. Validate vercel.json structure, rewrite ordering, headers, and zero secrets
+      const vercelRaw = fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8');
+      assert.equal(/SUPABASE_SERVICE_ROLE_KEY|FIREBASE_PRIVATE_KEY|GATEWAY_SHARED_SECRET/i.test(vercelRaw), false);
+      const vercelCfg = JSON.parse(vercelRaw);
+      assert.equal(vercelCfg.outputDirectory, 'frontend');
+      assert.ok(Array.isArray(vercelCfg.rewrites) && vercelCfg.rewrites.length >= 3);
+      assert.equal(vercelCfg.rewrites[0].source, '/api/:path*');
+      assert.ok(vercelCfg.rewrites[0].destination.endsWith('/api/:path*'));
+      assert.equal(vercelCfg.rewrites[1].source, '/vendor/:path*');
+      assert.ok(vercelCfg.rewrites[1].destination.endsWith('/vendor/:path*'));
+      assert.equal(vercelCfg.rewrites[2].destination, '/index.html');
+
+      for (const swPath of ['/service-worker.js', '/firebase-messaging-sw.js']) {
+        const hdrRule = vercelCfg.headers.find((h) => h.source === swPath);
+        assert.ok(hdrRule, `Missing vercel.json headers for ${swPath}`);
+        const hdrMap = Object.fromEntries(hdrRule.headers.map((x) => [x.key, x.value]));
+        assert.equal(hdrMap['Service-Worker-Allowed'], '/');
+        assert.equal(hdrMap['Cache-Control'], 'no-cache, no-store, must-revalidate');
+      }
+
+      // 2. Validate strict Express CORS middleware using config.corsOrigins
+      const prevCorsOrigins = [...config.corsOrigins];
+      const vercelOrigin = 'https://smart-security-box.vercel.app';
+      config.corsOrigins.push(vercelOrigin);
+      try {
+        const allowedGet = await fetch(`${baseUrl}/api/health`, {
+          headers: { Origin: vercelOrigin },
+        });
+        assert.equal(allowedGet.status, 200);
+        assert.equal(allowedGet.headers.get('access-control-allow-origin'), vercelOrigin);
+        assert.equal(allowedGet.headers.get('access-control-allow-credentials'), 'true');
+
+        const allowedPreflight = await fetch(`${baseUrl}/api/box/state`, {
+          method: 'OPTIONS',
+          headers: { Origin: vercelOrigin },
+        });
+        assert.equal(allowedPreflight.status, 204);
+        assert.equal(allowedPreflight.headers.get('access-control-allow-origin'), vercelOrigin);
+
+        const blockedGet = await fetch(`${baseUrl}/api/health`, {
+          headers: { Origin: 'https://untrusted.example' },
+        });
+        assert.equal(blockedGet.status, 200);
+        assert.equal(blockedGet.headers.get('access-control-allow-origin'), null);
+
+        const blockedPreflight = await fetch(`${baseUrl}/api/box/state`, {
+          method: 'OPTIONS',
+          headers: { Origin: 'https://untrusted.example' },
+        });
+        assert.equal(blockedPreflight.status, 403);
+      } finally {
+        config.corsOrigins.length = 0;
+        config.corsOrigins.push(...prevCorsOrigins);
+      }
+
+      // 3. Validate frontend/js/app.js Socket.IO direct backend origin resolution & local/error behavior
+      const appJsCode = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'js', 'app.js'), 'utf8');
+      async function runAppBootstrap({ origin, hostname, healthHandler }) {
+        const ioCalls = [];
+        const timers = [];
+        const domReadyHandlers = [];
+        const noop = () => {};
+        const mockWindow = {
+          location: { origin, hostname, search: '' },
+          SSB: {
+            ui: { refreshIcons: noop, setText: noop },
+            dashboard: { render: noop },
+            outerBox: { render: noop },
+            innerBox: { render: noop },
+            settings: { init: noop, renderState: noop, refresh: async () => {} },
+            logs: { fetchAllSummaryLogs: async () => {}, init: noop, onNewLog: noop },
+            notifications: { refresh: async () => {}, init: noop },
+            securityMonitoring: { init: noop, refresh: async () => {}, setHighlightedEvent: noop },
+            cameraCapture: { init: noop },
+            api: { request: async () => ({ state: {}, system: {} }) },
+          },
+          addEventListener: noop,
+        };
+        const sandbox = {
+          window: mockWindow,
+          document: {
+            querySelectorAll: () => [],
+            getElementById: () => null,
+            addEventListener: (ev, fn) => {
+              if (ev === 'DOMContentLoaded') domReadyHandlers.push(fn);
+            },
+          },
+          navigator: {},
+          URL,
+          URLSearchParams,
+          AbortController,
+          console: { warn: noop, log: noop, error: noop },
+          setTimeout: (fn, ms) => {
+            timers.push(ms);
+            return timers.length;
+          },
+          clearTimeout: noop,
+          fetch: async (url) => {
+            if (url === '/api/health') return healthHandler();
+            throw new Error(`Unexpected fetch ${url}`);
+          },
+          io: (...args) => {
+            ioCalls.push(args);
+            return { on: noop };
+          },
+        };
+        vm.runInNewContext(appJsCode, sandbox);
+        for (const fn of domReadyHandlers) fn();
+        await waitMs(20);
+        return { ioCalls, timers };
+      }
+
+      // Remote Vercel page + Render /api/health -> connects directly to Render URL
+      const remoteSim = await runAppBootstrap({
+        origin: 'https://smart-security-box.vercel.app',
+        hostname: 'smart-security-box.vercel.app',
+        healthHandler: async () => ({
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'ok', serverUrl: 'https://ssb-backend.onrender.com' }),
+        }),
+      });
+      assert.equal(remoteSim.ioCalls.length, 1);
+      assert.equal(remoteSim.ioCalls[0][0], 'https://ssb-backend.onrender.com');
+      assert.equal(remoteSim.ioCalls[0][1].withCredentials, true);
+
+      // Local dev -> preserves same-origin io() with no URL override
+      const localSim = await runAppBootstrap({
+        origin: 'http://localhost:3000',
+        hostname: 'localhost',
+        healthHandler: async () => ({
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'ok', serverUrl: 'http://localhost:3000' }),
+        }),
+      });
+      assert.equal(localSim.ioCalls.length, 1);
+      assert.equal(localSim.ioCalls[0].length, 0);
+
+      // Backend unreachable -> does not point io() at Vercel; schedules graceful retry
+      const offlineSim = await runAppBootstrap({
+        origin: 'https://smart-security-box.vercel.app',
+        hostname: 'smart-security-box.vercel.app',
+        healthHandler: async () => ({ ok: false, status: 502 }),
+      });
+      assert.equal(offlineSim.ioCalls.length, 0);
+      assert.ok(offlineSim.timers.includes(5000));
+
+      // 4. Verify gatewayRelay uses configured config.gateway.timeoutMs
+      const prevTimeoutMs = config.gateway.timeoutMs;
+      const prevFetch = global.fetch;
+      try {
+        config.gateway.timeoutMs = 1000;
+        gatewayRelay.configure({ remoteUrl: 'https://example.invalid', sharedSecret: 'gw_test_secret' });
+        let observedSignal = null;
+        global.fetch = async (url, opts) => {
+          observedSignal = opts.signal;
+          return { ok: true, status: 200 };
+        };
+        const st = await gatewayRelay.postIngest({ type: 'GATEWAY_HEARTBEAT' });
+        assert.equal(st, 200);
+        assert.ok(observedSignal && observedSignal.aborted === false);
+      } finally {
+        global.fetch = prevFetch;
+        config.gateway.timeoutMs = prevTimeoutMs;
+        gatewayRelay.configure({ remoteUrl: '', sharedSecret: '' });
+      }
     });
 
     console.log(`\nAll ${passed} SMART SECURITY BOX integration tests passed!`);

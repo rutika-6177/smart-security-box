@@ -71,6 +71,43 @@ function createApp() {
   app.use(express.json({ limit: '64kb' }));
   app.use(cookieParser());
 
+  // Strict CORS middleware for configured origins (never allows wildcard '*')
+  app.use('/api', (req, res, next) => {
+    const requestOrigin = typeof req.headers.origin === 'string'
+      ? req.headers.origin.trim().replace(/\/+$/, '')
+      : '';
+    if (!requestOrigin) {
+      return next();
+    }
+
+    res.setHeader('Vary', 'Origin');
+    const allowedCorsOrigins = new Set(
+      (config.corsOrigins || []).map((origin) => String(origin).trim().replace(/\/+$/, '')).filter(Boolean)
+    );
+    const hostHeader = req.get('host');
+    const sameOrigin = hostHeader ? `${req.protocol}://${hostHeader}` : '';
+    const isAllowed = requestOrigin === sameOrigin || allowedCorsOrigins.has(requestOrigin);
+
+    if (isAllowed) {
+      res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, X-Device-Secret, X-Gateway-Secret'
+      );
+      if (req.method === 'OPTIONS') {
+        return res.status(204).end();
+      }
+      return next();
+    }
+
+    if (req.method === 'OPTIONS') {
+      return res.status(403).json({ error: 'CORS origin not allowed.' });
+    }
+    return next();
+  });
+
   // Rate limiters
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

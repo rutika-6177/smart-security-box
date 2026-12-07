@@ -37,6 +37,8 @@ window.SSB = window.SSB || {};
   let systemInfo = null;
   let backendOnline = false;
   let deferredInstallPrompt = null;
+  let socketInstance = null;
+  let socketRetryTimer = null;
 
   function switchView(viewKey) {
     if (!PAGE_META[viewKey]) return;
@@ -130,13 +132,102 @@ window.SSB = window.SSB || {};
     }
   }
 
-  function initSocket() {
-    if (typeof io !== 'function') return;
-    const socket = io();
+  function isLocalHostname(hostname) {
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '[::1]' ||
+      hostname === '::1'
+    );
+  }
+
+  async function resolveSocketOrigin() {
+    const pageOrigin = window.location.origin;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+
+    try {
+      const res = await fetch('/api/health', {
+        cache: 'no-store',
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (!res.ok) {
+        return { ok: false, socketOrigin: null, reason: `HTTP ${res.status}` };
+      }
+
+      const health = await res.json().catch(() => null);
+      if (!health || health.status !== 'ok') {
+        return { ok: false, socketOrigin: null, reason: 'Invalid /api/health payload' };
+      }
+
+      const rawServerUrl =
+        typeof health.serverUrl === 'string' ? health.serverUrl.trim().replace(/\/+$/, '') : '';
+      if (!rawServerUrl) {
+        return { ok: true, socketOrigin: pageOrigin };
+      }
+
+      let parsedServerUrl;
+      try {
+        parsedServerUrl = new URL(rawServerUrl);
+      } catch {
+        return { ok: true, socketOrigin: pageOrigin };
+      }
+
+      if (parsedServerUrl.protocol !== 'http:' && parsedServerUrl.protocol !== 'https:') {
+        return { ok: true, socketOrigin: pageOrigin };
+      }
+
+      // Preserve same-origin local/tunnel behavior when SERVER_URL is still localhost
+      if (isLocalHostname(parsedServerUrl.hostname) && !isLocalHostname(window.location.hostname)) {
+        return { ok: true, socketOrigin: pageOrigin };
+      }
+
+      return { ok: true, socketOrigin: parsedServerUrl.origin };
+    } catch (err) {
+      return { ok: false, socketOrigin: null, reason: err?.message || 'Backend unreachable' };
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  }
+
+  function scheduleSocketRetry() {
+    if (socketRetryTimer || socketInstance) return;
+    socketRetryTimer = setTimeout(() => {
+      socketRetryTimer = null;
+      initSocket();
+    }, 5000);
+  }
+
+  async function initSocket() {
+    if (typeof io !== 'function' || socketInstance) return;
+
+    const resolved = await resolveSocketOrigin();
+    if (!resolved.ok || !resolved.socketOrigin) {
+      backendOnline = false;
+      renderAll();
+      console.warn('[Socket.IO] Waiting for backend /api/health before connecting:', resolved.reason);
+      scheduleSocketRetry();
+      return;
+    }
+
+    const isCrossOrigin = resolved.socketOrigin !== window.location.origin;
+    const socket = isCrossOrigin
+      ? io(resolved.socketOrigin, {
+          withCredentials: true,
+          transports: ['websocket', 'polling'],
+        })
+      : io();
+    socketInstance = socket;
 
     socket.on('connect', () => {
       backendOnline = true;
       loadInitialData();
+    });
+
+    socket.on('connect_error', (err) => {
+      backendOnline = false;
+      renderAll();
+      console.warn('[Socket.IO] Connection error:', err?.message || err);
     });
 
     socket.on('disconnect', () => {
